@@ -48,5 +48,7 @@ npm run dev
 
 4. Откройте Actions → Deploy TaskFlow to GitHub Pages. После успешного запуска адрес появится в окружении `github-pages` и в Settings → Pages. Для обычного репозитория адрес имеет вид `https://OWNER.github.io/taskflow/`. Последующие push в `main` запускают публикацию автоматически.
 
+Если configure-pages возвращает HTTP 404, проверьте Settings → Pages → Build and deployment → Source → GitHub Actions и доступность Pages для репозитория. После включения запустите workflow повторно через Actions → Re-run all jobs.
+
 Workflow устанавливает зависимости из lock-файла, собирает проект и публикует `dist`. Vite использует относительный `base`, а `HashRouter` сохраняет маршрут при обновлении страницы, например `/taskflow/#/kanban`.
 
