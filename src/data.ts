@@ -1,3 +1,5 @@
+import { seedComment, seedDescription, seedProjectDescriptions, seedProjectNames, seedTitles } from './locale';
+
 export const statuses = ['To Do', 'In Progress', 'Done'] as const;
 export const priorities = ['Low', 'Medium', 'High'] as const;
 export const types = ['Task', 'Bug', 'Feature'] as const;
@@ -13,9 +15,9 @@ export type Project = { id: string; name: string; description: string; color: st
 export type Activity = { id: string; actor: string; action: string; subject: string; at: number; kind: 'task' | 'project' | 'comment' | 'move' };
 export type Database = { tasks: Task[]; projects: Project[]; activity: Activity[]; nextId: number };
 export const users = [
-  { id: 'admin', name: 'Alex Morgan', role: 'Admin', initials: 'AM', color: 'violet', password: 'Admin123!' },
-  { id: 'qa', name: 'Sam Rivera', role: 'QA', initials: 'SR', color: 'mint', password: 'Qa123456!' },
-  { id: 'viewer', name: 'Jamie Chen', role: 'Viewer', initials: 'JC', color: 'peach', password: 'View123456!' },
+  { id: 'admin', name: 'Алекс Морган', role: 'Admin', initials: 'АМ', color: 'violet', password: 'Admin123!' },
+  { id: 'qa', name: 'Сэм Ривера', role: 'QA', initials: 'СР', color: 'mint', password: 'Qa123456!' },
+  { id: 'viewer', name: 'Джейми Чен', role: 'Viewer', initials: 'ДЧ', color: 'peach', password: 'View123456!' },
 ] as const;
 export type User = typeof users[number];
 const projects: Project[] = [
@@ -41,10 +43,10 @@ export const formatDue = (due: string, type: TaskFields['type'], onBoard = false
   if (!due) return '—';
   const date = new Date(due + 'T12:00:00');
   if (onBoard && type === 'Bug') date.setDate(date.getDate() - 1);
-  return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(date);
+  return new Intl.DateTimeFormat('ru-RU', { month: 'short', day: 'numeric' }).format(date);
 };
-export const timestamp = (at: number) => new Intl.DateTimeFormat('en', {
-  month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+export const timestamp = (at: number) => new Intl.DateTimeFormat('ru-RU', {
+  month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
 }).format(at);
 export const isOverdue = (task: Task) => Boolean(task.due && task.due < dateKey(new Date()) && task.status !== 'Done');
 export function seed(): Database {
@@ -52,8 +54,8 @@ export function seed(): Database {
   const statusPattern: Status[] = ['To Do', 'In Progress', 'To Do', 'Done', 'Done', 'To Do', 'In Progress', 'Done', 'To Do'];
   const tasks = titles.map((title, index): Task => ({
     id: 101 + index,
-    title,
-    description: 'Review the current behavior, prepare the change, and verify it against the acceptance criteria before release.',
+    title: seedTitles[index],
+    description: seedDescription,
     project: projects[Math.floor(index / 9)].id,
     status: statusPattern[index % 9],
     priority: priorities[(index * 2 + Math.floor(index / 9)) % 3],
@@ -62,7 +64,7 @@ export function seed(): Database {
     due: dateKey(new Date(now + day * ((index % 12) - 3))),
     created: now - (titles.length - index) * 3_600_000,
     comments: index % 5 === 0 ? [{
-      id: 'seed-' + index, author: 'qa', text: 'I’ll verify the edge cases in the next QA pass.', at: now - day,
+      id: 'seed-' + index, author: 'qa', text: seedComment, at: now - day,
     }] : [],
   }));
   const activity: Activity[] = [
@@ -71,14 +73,43 @@ export function seed(): Database {
     { id: 'seed-1', actor: 'admin', action: 'completed', subject: tasks[23].title, at: tasks[23].created, kind: 'move' },
     { id: 'seed-0', actor: 'qa', action: 'created', subject: tasks[22].title, at: tasks[22].created, kind: 'task' },
   ];
-  return { tasks, projects, activity, nextId: 128 };
+  return { tasks, projects: projects.map((project, index) => ({
+    ...project, name: seedProjectNames[index], description: seedProjectDescriptions[index],
+  })), activity, nextId: 128 };
 }
 export const storageKey = 'taskflow.v1.database';
 export const sessionKey = 'taskflow.v1.session';
 export function readDatabase(): Database {
   try {
     const raw = localStorage.getItem(storageKey);
-    if (raw) return JSON.parse(raw) as Database;
+    if (raw) {
+      const database = JSON.parse(raw) as Database;
+      const translateSeedTitle = (title: string) => {
+        const index = titles.indexOf(title);
+        return index < 0 ? title : seedTitles[index];
+      };
+      return {
+        ...database,
+        tasks: database.tasks.map(task => ({
+          ...task,
+          title: translateSeedTitle(task.title),
+          description: task.description === 'Review the current behavior, prepare the change, and verify it against the acceptance criteria before release.' ? seedDescription : task.description,
+          comments: task.comments.map(comment => ({
+            ...comment, text: comment.text === 'I’ll verify the edge cases in the next QA pass.' ? seedComment : comment.text,
+          })),
+        })),
+        projects: database.projects.map(project => {
+          const index = projects.findIndex(seedProject => seedProject.id === project.id);
+          if (index < 0) return project;
+          return {
+            ...project,
+            name: project.name === projects[index].name ? seedProjectNames[index] : project.name,
+            description: project.description === projects[index].description ? seedProjectDescriptions[index] : project.description,
+          };
+        }),
+        activity: database.activity.map(item => ({ ...item, subject: translateSeedTitle(item.subject) })),
+      };
+    }
   } catch {
     // Replace unreadable demo data with a fresh workspace.
   }
